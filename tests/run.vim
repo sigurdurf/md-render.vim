@@ -251,6 +251,7 @@ setlocal syntax=markdown
 Check('syntax reload brings it back', WaitFor(() => SynAt(2, 1) =~ 'lua', 500))
 
 # A code language label must not cut a gap out of the code box.
+set termguicolors
 highlight MdRenderCode guibg=#303030 ctermbg=236
 highlight MdRenderCodeLabel guifg=#ffcc66 guibg=#000000 ctermfg=220 ctermbg=16
 doautocmd <nomodeline> ColorScheme
@@ -262,6 +263,22 @@ if len(label_props) == 1
   Check('code label keeps its foreground', get(label_hl, 'guifg', '') == '#ffcc66')
   Check('code label shares the box background', get(label_hl, 'guibg', '') == '#303030' && get(label_hl, 'ctermbg', '') == '236')
 endif
+
+# Verify the actual rightmost gray cell, not just the virtual padding width.
+g:vim_json_conceal = 1
+NewBuf(['```json', '{', '  "tls": true,', '  "ca_file": "/tmp/証明書.pem"', '}', '```'])
+for label in [true, false]
+  md_render#Setup({code: {label: label}})
+  normal! ggzt
+  redraw!
+  var gray = screenattr(1, 2)
+  var edge = max(range(1, &columns)->filter((_, c) => screenattr(1, c) == gray))
+  Check($'concealed JSON keeps a rectangular box (label={label})',
+    gray != 0 && edge >= 30 && screenattr(3, edge) == gray && screenattr(4, edge) == gray
+      && screenattr(3, edge + 1) != gray && screenattr(4, edge + 1) != gray)
+  Check($'JSON quotes stay concealed (label={label})', ScreenHas('ca_file: /tmp/証明書.pem'))
+endfor
+unlet g:vim_json_conceal
 
 # --------------------------------------------------------------------------
 # real insert mode, options from md_render#Setup()

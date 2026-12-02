@@ -79,6 +79,35 @@ export def Ensure(buf: number, langs: list<string>)
   endif
 enddef
 
+# Measure source after Vim's syntax conceal, including one replacement per
+# concealed region. This runs in a window showing the buffer at conceallevel 2.
+export def VisibleWidths(ranges: list<list<number>>): dict<number>
+  var widths: dict<number> = {}
+  if &l:syntax == ''
+    return widths
+  endif
+  for [first, last] in ranges
+    for row in range(first, last)
+      var visible = ''
+      var col = 1
+      var region = -1
+      for ch in split(getline(row + 1), '\zs')
+        var conceal = synconcealed(row + 1, col)
+        if !conceal[0]
+          visible ..= ch
+          region = -1
+        elseif conceal[2] != region
+          visible ..= conceal[1]
+          region = conceal[2]
+        endif
+        col += strlen(ch)
+      endfor
+      widths[string(row)] = strdisplaywidth(visible)
+    endfor
+  endfor
+  return widths
+enddef
+
 # The buffer's syntax was (re)loaded: our includes are gone.
 export def Reset(buf: number)
   setbufvar(buf, 'md_render_code_syntax', {})
