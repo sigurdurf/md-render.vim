@@ -209,7 +209,8 @@ def CodeBox(ctx: any, sr: number, er: number, col: number, first: number, fences
   var hl = 'MdRenderCode'
   var indent = strdisplaywidth(strpart(ctx.lines[sr], 0, col))
 
-  var WidthOf = (row: number): number => index(fences, row) >= 0 ? indent : max([strdisplaywidth(ctx.lines[row]), indent])
+  var widths = ctx.code_widths
+  var WidthOf = (row: number): number => index(fences, row) >= 0 ? indent : max([get(widths, string(row), strdisplaywidth(ctx.lines[row])), indent])
 
   var label_w = draw.ChunksWidth(label)
   var box = get(o, 'min_width', 0)
@@ -348,6 +349,28 @@ export def Render(buf: number): list<any>
       endif
     endfor
     codesyntax.Ensure(buf, keys(langs))
+  endif
+
+  ctx.code_widths = {}
+  if opts.code.background
+    var ranges: list<list<number>> = []
+    for b in doc.blocks
+      if b.type == 'code' && b.first <= b.last
+        ranges->add([b.first, b.last])
+      endif
+    endfor
+    var win = bufwinid(buf)
+    if !empty(ranges) && win > 0
+      if bufnr() == buf
+        ctx.code_widths = codesyntax.VisibleWidths(ranges)
+      else
+        # synconcealed() uses the current window, not a buffer number.
+        var result = win_execute(win, 'echo json_encode(md_render#codesyntax#VisibleWidths(' .. string(ranges) .. '))')
+        if trim(result) != ''
+          ctx.code_widths = json_decode(result)
+        endif
+      endif
+    endif
   endif
 
   for spans in doc.inlines

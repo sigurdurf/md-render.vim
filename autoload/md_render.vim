@@ -91,9 +91,10 @@ def Show(buf: number)
     Hide(buf)
     return
   endif
+  # Rendering measures syntax conceal at the level used for display.
+  SetWindowOpts(buf, true)
   state.ranges = render.Render(buf)
   state.inside = RangeAtCursor(buf)
-  SetWindowOpts(buf, true)
 enddef
 
 def Schedule(buf: number)
